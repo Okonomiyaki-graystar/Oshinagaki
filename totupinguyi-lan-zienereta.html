@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>トッピング一覧ジェネレーター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&family=Yuji+Boku&family=Yuji+Mai&family=Kaisei+Decol:wght@700&family=Kaisei+Tokumin:wght@800&family=Shippori+Mincho+B1:wght@800&family=Zen+Old+Mincho:wght@900&family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#1c1a17; --panel:#26221e; --ink:#f2ede4; --sub:#a89e8d;
+    --line:#403a32; --accent:#d96c2c; --field:#171512; --danger:#ff8a7a;
+  }
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;color:var(--ink);background:var(--bg);
+    font-family:"Noto Sans JP",-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+    padding-bottom:calc(88px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .wrap{max-width:1160px;margin:0 auto;padding:22px 16px 10px;
+    display:grid;grid-template-columns:minmax(320px,520px) 1fr;gap:30px;align-items:start}
+  @media(max-width:840px){.wrap{grid-template-columns:1fr;gap:20px;padding-top:14px}}
+
+  /* ---------- preview ---------- */
+  .preview-col{position:sticky;top:14px}
+  @media(max-width:840px){.preview-col{position:static}}
+  .preview-frame{border:1px solid #000;background:#241a12;min-height:160px}
+  /* プレビューは生成済みPNGそのもの。長押し→「写真に追加」で保存できるよう
+     touch-calloutを有効にし、選択・ドラッグ抑止は付けない */
+  .preview-frame img{display:block;width:100%;height:auto;
+    -webkit-touch-callout:default}
+
+  .save-row{display:flex;gap:10px;margin-top:16px}
+  .btn-save{flex:1;min-height:54px;border:none;border-radius:8px;color:#fff;
+    background:#b23a1e;font-weight:700;font-size:17px}
+  .btn-save:active{opacity:.85}
+  .btn-sub{min-height:54px;padding:0 18px;border-radius:8px;border:1px solid var(--line);
+    background:var(--panel);font-weight:700}
+  .hint{font-size:12.5px;color:var(--sub);margin:10px 2px 0;line-height:1.6}
+
+  /* ---------- editor ---------- */
+  .editor{min-width:0}
+  .sec{margin-bottom:26px}
+  .sec>h2{font-size:15px;font-weight:700;margin:0 0 10px;color:var(--ink)}
+  .styles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .style-btn{border:2px solid var(--line);background:var(--panel);border-radius:10px;
+    padding:8px 8px 10px;text-align:center;font-weight:700;font-size:15px;min-height:44px}
+  .style-btn[aria-pressed="true"]{border-color:var(--accent)}
+  .swatch{height:48px;border-radius:6px;margin-bottom:8px;overflow:hidden}
+  .sw-wood{background:#241a12;padding:6px}
+  .sw-wood i{display:block;height:12px;background:#503722;margin-bottom:5px}
+  .sw-wood b{display:block;height:9px;background:#f6e8c8;margin-bottom:4px}
+  .sw-brown{background:#4b3421}
+  .sw-orange{background:#c75e12}
+
+  .fonts{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
+  .font-btn{border:2px solid var(--line);background:var(--panel);border-radius:10px;
+    padding:10px 12px 9px;text-align:left;min-height:44px}
+  .font-btn[aria-pressed="true"]{border-color:var(--accent)}
+  .font-btn .sample{display:block;font-size:29px;line-height:1.35;color:var(--ink)}
+  .font-btn .fname{display:block;font-size:11.5px;font-weight:700;color:var(--sub);margin-top:5px}
+
+  .bold-row{display:flex;align-items:center;gap:10px;margin-top:12px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+  .bold-row label{font-weight:700;font-size:14px;flex:none}
+  .bold-end{font-size:12px;color:var(--sub);font-weight:700;flex:none}
+  .bold-row output{flex:none;width:36px;text-align:right;font-weight:700;font-size:15px;
+    color:var(--accent);font-variant-numeric:tabular-nums}
+  .bold-row input[type=range],.opt input[type=range]{flex:1;min-width:0;height:44px;margin:0;
+    -webkit-appearance:none;appearance:none;background:transparent}
+  .bold-row input[type=range]::-webkit-slider-runnable-track,
+  .opt input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#4a4238}
+  .bold-row input[type=range]::-webkit-slider-thumb,
+  .opt input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;
+    border-radius:50%;background:var(--accent);border:3px solid #f2ede4;margin-top:-12px;
+    box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .bold-row input[type=range]::-moz-range-track,
+  .opt input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#4a4238}
+  .bold-row input[type=range]::-moz-range-thumb,
+  .opt input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;
+    background:var(--accent);border:3px solid #f2ede4}
+  .sec-hint{font-size:12px;color:var(--sub);font-weight:500;margin-left:8px}
+
+  /* ---------- options ---------- */
+  .opt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(252px,1fr));gap:10px}
+  .opt{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px 6px}
+  .opt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+  .opt-head label,.opt-head .opt-label{font-weight:700;font-size:14px}
+  .opt-head output{font-weight:700;font-size:15px;color:var(--accent);font-variant-numeric:tabular-nums}
+  .opt input[type=range]{width:100%}
+  .seg{display:flex;gap:6px;margin:6px 0 8px}
+  .seg button{flex:1;min-height:44px;border:2px solid var(--line);background:var(--field);
+    border-radius:8px;font-weight:700;font-size:14px;padding:6px 4px}
+  .seg button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+  .swatches{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px}
+  .sw{width:34px;height:34px;border-radius:8px;border:2px solid var(--line);padding:0;flex:none}
+  .sw[aria-pressed="true"]{border-color:var(--accent);
+    box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--accent)}
+  input[type=color].picker{width:46px;height:34px;border:2px solid var(--line);border-radius:8px;
+    background:var(--field);padding:2px;cursor:pointer;flex:none}
+  .btn-std{min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:8px;
+    background:transparent;font-weight:700;font-size:12.5px;color:var(--sub);flex:none}
+  .btn-std[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
+  .reset-row{margin-top:10px}
+  .btn-reset{width:100%;min-height:50px;border:1px solid var(--line);border-radius:10px;
+    background:var(--panel);font-weight:700;font-size:15px}
+  .btn-reset:active{border-color:var(--accent);color:var(--accent)}
+
+  .fields{display:grid;grid-template-columns:1fr 130px;gap:10px}
+  @media(max-width:460px){.fields{grid-template-columns:1fr 104px}}
+  label.f{display:block;font-size:12.5px;font-weight:700;color:var(--sub)}
+  label.f input{display:block;width:100%;margin-top:5px;min-height:50px;padding:10px 12px;
+    border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:16px;font-weight:700}
+  label.f input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+
+  .items{display:flex;flex-direction:column;gap:8px}
+  .item{display:flex;align-items:center;gap:6px;border:1px solid var(--line);
+    border-radius:10px;padding:6px;background:var(--panel)}
+  .grip{flex:none;width:42px;align-self:stretch;border:none;border-radius:8px;background:transparent;
+    display:grid;place-items:center;cursor:grab;padding:0;touch-action:none;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .grip:hover{background:#332d26}
+  .grip:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .grip-dots{width:18px;height:27px;pointer-events:none;
+    background-image:radial-gradient(circle,#9a8d76 2.3px,transparent 2.7px);
+    background-size:9px 9px;background-position:center}
+  .items.drag-active .item:not(.dragging){transition:transform .18s ease}
+  .item.dragging{position:relative;z-index:6;border-color:var(--accent);background:#2f2a23;
+    box-shadow:0 12px 26px rgba(0,0,0,.5)}
+  .item.dragging .grip{cursor:grabbing}
+  body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
+  .icon-btn{width:38px;height:38px;flex:none;border:none;border-radius:8px;background:transparent;
+    font-size:15px;color:var(--sub);display:grid;place-items:center}
+  .icon-btn:hover{background:#332d26;color:var(--ink)}
+  .icon-btn:disabled{opacity:.25}
+  .icon-btn.del{color:var(--danger);font-size:18px}
+  .item input{border:none;background:transparent;min-height:44px;padding:8px 6px;font-weight:700}
+  .item input:focus{outline:2px solid var(--accent);border-radius:8px}
+  .item .in-name{flex:1;min-width:0;font-size:16px}
+  .item .in-pts{flex:0 0 64px;width:64px;text-align:center;font-size:16px;
+    border-left:1px dashed var(--line)}
+  .pts-label{flex:none;font-size:11px;color:var(--sub);font-weight:700}
+  .add-row{display:flex;gap:10px;margin-top:10px}
+  .btn-add{flex:1;min-height:52px;border:1px dashed var(--line);border-radius:10px;
+    background:transparent;font-weight:700;font-size:16px}
+  .btn-add:hover{border-color:var(--accent);color:var(--accent)}
+
+  details.presets{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+  details.presets summary{min-height:50px;display:flex;align-items:center;padding:0 16px;
+    font-weight:700;font-size:15px;cursor:pointer;list-style:none}
+  details.presets summary::-webkit-details-marker{display:none}
+  details.presets summary::after{content:"▾";margin-left:auto;color:var(--sub);font-size:14px}
+  details.presets[open] summary::after{content:"▴"}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;padding:2px 14px 16px}
+  .chip{min-height:40px;padding:8px 13px;border-radius:99px;border:1px solid var(--line);
+    background:var(--field);font-weight:700;font-size:13.5px}
+  .chip:active{border-color:var(--accent);color:var(--accent)}
+
+  .toast{position:fixed;left:50%;bottom:calc(100px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);background:#f2ede4;color:#1c1a17;padding:11px 20px;border-radius:99px;
+    font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:20;white-space:nowrap}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:15;
+    padding:10px 16px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:rgba(28,26,23,.94);border-top:1px solid var(--line)}
+  .bottom-bar .inner{max-width:1160px;margin:0 auto;display:flex;gap:10px}
+  @media(min-width:841px){.bottom-bar{display:none}body{padding-bottom:26px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="preview-col">
+    <div class="preview-frame"><img id="previewImg" alt="トッピング一覧のプレビュー画像（長押しで保存）"></div>
+    <div class="save-row">
+      <button class="btn-save" id="saveBtn" type="button">PNG画像を保存</button>
+      <button class="btn-sub" id="copyBtn" type="button">テキストをコピー</button>
+    </div>
+    <p class="hint">プレビュー画像を長押し→「写真に追加」で保存できる。保存したPNGはそのままDiscordに投げられる。点数は空欄でもOK（数字だけ消える）。</p>
+  </div>
+
+  <div class="editor">
+    <section class="sec">
+      <h2>スタイル</h2>
+      <div class="styles" id="styles">
+        <button class="style-btn" type="button" data-style="wood" aria-pressed="true"><div class="swatch sw-wood"><i></i><b></b><b></b></div>札</button>
+        <button class="style-btn" type="button" data-style="brown" aria-pressed="false"><div class="swatch sw-brown"></div>茶地</button>
+        <button class="style-btn" type="button" data-style="orange" aria-pressed="false"><div class="swatch sw-orange"></div>オレンジ</button>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>フォント</h2>
+      <div class="fonts" id="fonts"></div>
+      <div class="bold-row">
+        <label for="boldIn">文字の太さ</label>
+        <span class="bold-end">細</span>
+        <input type="range" id="boldIn" min="0" max="8" step="0.5" value="2.5" aria-label="文字の太さ">
+        <span class="bold-end">太</span>
+        <output id="boldOut" for="boldIn">2.5</output>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>文字</h2>
+      <div class="opt-grid" id="textOpts"></div>
+    </section>
+
+    <section class="sec">
+      <h2>デザイン</h2>
+      <div class="opt-grid" id="designOpts"></div>
+    </section>
+
+    <section class="sec">
+      <h2>画像</h2>
+      <div class="opt-grid" id="imageOpts"></div>
+      <div class="reset-row">
+        <button class="btn-reset" id="resetOpts" type="button">オプションをリセット</button>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>タイトル</h2>
+      <div class="fields">
+        <label class="f">タイトル<input id="titleIn" type="text" value="お好みのトッピング" maxlength="40"></label>
+        <label class="f">盤面サイズ（任意）<input id="sizeIn" type="text" value="7×7" placeholder="例: 7×7" maxlength="16"></label>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>トッピング項目<span class="sec-hint">左のつまみを掴んでドラッグで並び替え</span></h2>
+      <div class="items" id="items"></div>
+      <div class="add-row">
+        <button class="btn-add" id="addBtn" type="button">＋ 項目を追加</button>
+      </div>
+      <details class="presets">
+        <summary>トッピング名から追加</summary>
+        <div class="chips" id="chips"></div>
+      </details>
+    </section>
+  </div>
+</div>
+
+<div class="bottom-bar"><div class="inner">
+  <button class="btn-save" id="saveBtn2" type="button">PNG画像を保存</button>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* 筆文字3種を先頭に。初期値は描画比較で一番太く荒かった Yuji Syuku */
+var FONTS = [
+  {id:"yuji-syuku", family:"Yuji Syuku", weight:400, note:"筆文字・太い"},
+  {id:"yuji-boku", family:"Yuji Boku", weight:400, note:"筆文字・荒い"},
+  {id:"yuji-mai", family:"Yuji Mai", weight:400, note:"筆文字・細い"},
+  {id:"kaisei-decol", family:"Kaisei Decol", weight:700, note:"装飾明朝"},
+  {id:"kaisei-tokumin", family:"Kaisei Tokumin", weight:800, note:"太明朝"},
+  {id:"shippori", family:"Shippori Mincho B1", weight:800, note:"明朝"},
+  {id:"zen-old", family:"Zen Old Mincho", weight:900, note:"太明朝"}
+];
+/* オプション初期値 = 従来の見た目。色と余白の null はスタイル標準を使う */
+var DEFAULT_OPTS = {
+  textSize: 74, rowH: 118, letterSpacing: 0, titleSize: 104, ptsSize: 74,
+  textColor: null, bgColor: null, plateColor: null, bandColor: null,
+  lineWidth: 3, lineColor: null, radius: 0, padding: null,
+  ptsPos: "right", align: "center", outW: 1080
+};
+var state = {
+  style: "wood",
+  font: FONTS[0],
+  bold: 2.5,
+  opts: Object.assign({}, DEFAULT_OPTS),
+  title: "お好みのトッピング",
+  size: "7×7",
+  items: [
+    {name:"ひらがな抜き", pts:"2"},
+    {name:"カタカナ抜き", pts:"2"},
+    {name:"漢字カット", pts:"3"},
+    {name:"英数字抜き", pts:"1"},
+    {name:"記号抜き", pts:"1"},
+    {name:"濁点マシマシ", pts:"2"},
+    {name:"天地返し", pts:"3"},
+    {name:"黒マス抜き", pts:"4"}
+  ]
+};
+var PRESETS = ["ひらがな抜き","カタカナ抜き","漢字カット","英数字抜き","記号抜き",
+  "子音抜き","母音抜き","漢字混ぜ","ひらがな混ぜ","カタカナ混ぜ","英数字混ぜ","記号混ぜ","全部混ぜ",
+  "ひらがな開き","濁点マシマシ","拗音大","小字全部大","天地返し","ヨコタテ混ぜ","鍵順混ぜ",
+  "数字マシ算","黒マス抜き","黒マス寄せ","番号寄せ","盤面番号抜き","鍵番号抜き","文字数マシ",
+  "タイトル抜き","色抜き","範囲別","ラベルマシ","最終回答添え"];
+
+function esc(s){return s.replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function $(id){return document.getElementById(id);}
+function fontStack(f){return '"' + f.family + '","Yuji Syuku",serif';}
+/* 単一ウェイトの筆文字でも太くできるよう、文字色の縁取りで太らせる */
+function strokeCss(){return (state.bold * 0.013).toFixed(3) + "em currentColor";}
+
+/* ---------- preview ----------
+   プレビューは保存用PNGそのものをimgで表示する（長押し保存対応）。
+   編集のたびにデバウンスして再生成し、srcを差し替える */
+var previewTimer = 0, previewSeq = 0;
+function ensureFonts(){
+  if(!(document.fonts && document.fonts.load)) return Promise.resolve();
+  var sample = state.title + state.size +
+    state.items.map(function(it){ return it.name + it.pts; }).join("") + "項目がありません";
+  return Promise.all([
+    document.fonts.load(state.font.weight + ' 80px "' + state.font.family + '"', sample),
+    document.fonts.load('400 80px "Yuji Syuku"', sample)
+  ]).then(function(){ return document.fonts.ready; });
+}
+function renderPreview(){
+  clearTimeout(previewTimer);
+  var seq = ++previewSeq;
+  previewTimer = setTimeout(function(){
+    ensureFonts().then(function(){
+      if(seq !== previewSeq) return; /* 古い生成結果で上書きしない */
+      var img = $("previewImg");
+      img.src = drawPNG().toDataURL("image/png");
+      img.alt = (state.title.trim() || "お好みのトッピング") + "（長押しで保存）";
+    }, function(){});
+  }, 120);
+}
+
+/* ---------- editor ---------- */
+function renderItems(focusIdx, focusField){
+  var box = $("items"); box.innerHTML = "";
+  state.items.forEach(function(it, i){
+    var row = document.createElement("div"); row.className = "item";
+    row.innerHTML =
+      '<button class="grip" type="button" aria-label="ドラッグで並び替え（矢印キーでも移動）">' +
+        '<span class="grip-dots"></span></button>' +
+      '<input class="in-name" type="text" maxlength="30" aria-label="項目名" placeholder="項目名">' +
+      '<span class="pts-label">点</span>' +
+      '<input class="in-pts" type="text" inputmode="numeric" maxlength="6" aria-label="点数" placeholder="—">' +
+      '<button class="icon-btn del" type="button" data-act="del" aria-label="削除">✕</button>';
+    var nameIn = row.querySelector(".in-name"), ptsIn = row.querySelector(".in-pts");
+    nameIn.value = it.name; ptsIn.value = it.pts;
+    nameIn.addEventListener("input", function(){ it.name = nameIn.value; renderPreview(); });
+    ptsIn.addEventListener("input", function(){ it.pts = ptsIn.value; renderPreview(); });
+    row.querySelector('[data-act="del"]').addEventListener("click", function(){
+      state.items.splice(i,1); renderItems(); renderPreview();
+    });
+    var grip = row.querySelector(".grip");
+    grip.addEventListener("pointerdown", function(e){ startDrag(e, i, row, grip); });
+    grip.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+    grip.addEventListener("keydown", function(e){
+      if(e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      var j = i + (e.key === "ArrowUp" ? -1 : 1);
+      if(j < 0 || j >= state.items.length) return;
+      state.items.splice(j,0,state.items.splice(i,1)[0]);
+      renderItems(j, "handle"); renderPreview();
+    });
+    box.appendChild(row);
+  });
+  if(focusIdx != null && box.children[focusIdx]){
+    var sel = focusField === "pts" ? ".in-pts" : focusField === "handle" ? ".grip" : ".in-name";
+    var el = box.children[focusIdx].querySelector(sel);
+    if(el){
+      el.focus({preventScroll:true});
+      if(focusField === "name") el.setSelectionRange(el.value.length, el.value.length);
+    }
+  }
+}
+
+/* つまみを掴んでドラッグ（マウス／タッチ共通）。端に寄せると自動スクロール */
+function startDrag(e, idx, row, grip){
+  if(e.button != null && e.button > 0) return;
+  var box = $("items"), rows = Array.prototype.slice.call(box.children);
+  if(rows.length < 2) return;
+  e.preventDefault();
+  grip.focus({preventScroll:true});
+  var step = rows[1].offsetTop - rows[0].offsetTop,
+      startY = e.clientY, startScroll = window.scrollY, lastY = e.clientY,
+      target = idx, raf = 0;
+  box.classList.add("drag-active");
+  row.classList.add("dragging");
+  document.body.classList.add("dragging");
+  try{ grip.setPointerCapture(e.pointerId); }catch(err){}
+  function update(){
+    var dy = lastY - startY + (window.scrollY - startScroll);
+    dy = Math.max(-idx * step, Math.min((rows.length - 1 - idx) * step, dy));
+    row.style.transform = "translateY(" + dy + "px) scale(1.015)";
+    target = idx + Math.round(dy / step);
+    rows.forEach(function(r, i){
+      if(i === idx) return;
+      var shift = 0;
+      if(idx < i && i <= target) shift = -step;
+      else if(target <= i && i < idx) shift = step;
+      r.style.transform = shift ? "translateY(" + shift + "px)" : "";
+    });
+  }
+  function loop(){
+    if(lastY < 90) window.scrollBy(0, -10);
+    else if(lastY > window.innerHeight - 120) window.scrollBy(0, 10);
+    update();
+    raf = requestAnimationFrame(loop);
+  }
+  function move(ev){ lastY = ev.clientY; }
+  function end(){
+    cancelAnimationFrame(raf);
+    grip.removeEventListener("pointermove", move);
+    grip.removeEventListener("pointerup", end);
+    grip.removeEventListener("pointercancel", end);
+    box.classList.remove("drag-active");
+    document.body.classList.remove("dragging");
+    if(target !== idx) state.items.splice(target,0,state.items.splice(idx,1)[0]);
+    renderItems(target, "handle"); renderPreview();
+  }
+  grip.addEventListener("pointermove", move);
+  grip.addEventListener("pointerup", end);
+  grip.addEventListener("pointercancel", end);
+  update();
+  raf = requestAnimationFrame(loop);
+}
+
+$("styles").addEventListener("click", function(e){
+  var btn = e.target.closest(".style-btn"); if(!btn) return;
+  state.style = btn.dataset.style;
+  document.querySelectorAll(".style-btn").forEach(function(b){
+    b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+  });
+  refreshOpts(); /* 標準色・余白の表示をスタイルに追随させる */
+  renderPreview();
+});
+
+/* フォント選択: 見本文字はそのフォントで描画 */
+var fontsBox = $("fonts");
+FONTS.forEach(function(f){
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "font-btn";
+  b.setAttribute("aria-pressed", f === state.font ? "true" : "false");
+  b.innerHTML = '<span class="sample">かな漢字</span>' +
+    '<span class="fname">' + esc(f.family) + " · " + esc(f.note) + "</span>";
+  var sample = b.querySelector(".sample");
+  sample.style.fontFamily = fontStack(f);
+  sample.style.fontWeight = f.weight;
+  b.addEventListener("click", function(){
+    state.font = f;
+    fontsBox.querySelectorAll(".font-btn").forEach(function(x){
+      x.setAttribute("aria-pressed", x === b ? "true" : "false");
+    });
+    renderPreview();
+  });
+  fontsBox.appendChild(b);
+});
+
+function updateSampleBold(){
+  document.querySelectorAll(".font-btn .sample").forEach(function(s){
+    s.style.setProperty("-webkit-text-stroke", strokeCss());
+  });
+}
+$("boldIn").addEventListener("input", function(){
+  state.bold = parseFloat(this.value);
+  $("boldOut").textContent = state.bold.toFixed(1);
+  renderPreview(); updateSampleBold();
+});
+updateSampleBold();
+
+/* ---------- options UI ---------- */
+function styleDefaults(){
+  if(state.style === "wood") return {bg:"#241a12", band:"#503722", plate:"#f6e8c8",
+    titleText:"#fff6e3", subText:"#e8d5ae", itemText:"#1a1208", line:"#d9c69c", pad:48};
+  var bg = state.style === "brown" ? "#4b3421" : "#c75e12";
+  return {bg:bg, band:bg, plate:bg, titleText:"#fff6e3",
+    subText:"rgba(255,248,236,.88)", itemText:"#fff8ec",
+    line:"rgba(255,248,236,.35)", pad:72};
+}
+/* 実際に描く色と余白。茶地／オレンジの帯・札は標準では背景色と同化させる */
+function effColors(){
+  var d = styleDefaults(), o = state.opts, wood = state.style === "wood",
+      bg = o.bgColor || d.bg;
+  return {
+    bg: bg,
+    band: o.bandColor || (wood ? d.band : bg),
+    plate: o.plateColor || (wood ? d.plate : bg),
+    titleText: o.textColor || d.titleText,
+    subText: o.textColor || d.subText,
+    itemText: o.textColor || d.itemText,
+    line: o.lineColor || d.line,
+    pad: o.padding != null ? o.padding : d.pad
+  };
+}
+
+var optRefreshers = [];
+function refreshOpts(){ optRefreshers.forEach(function(fn){ fn(); }); }
+
+function addSlider(box, key, label, min, max, step, get, set){
+  get = get || function(){ return state.opts[key]; };
+  set = set || function(v){ state.opts[key] = v; };
+  var wrap = document.createElement("div"); wrap.className = "opt";
+  var id = "opt-" + key;
+  wrap.innerHTML = '<div class="opt-head"><label for="' + id + '">' + label + "</label>" +
+    '<output id="' + id + '-out"></output></div>' +
+    '<input type="range" id="' + id + '" min="' + min + '" max="' + max +
+    '" step="' + step + '" aria-label="' + label + '">';
+  box.appendChild(wrap);
+  var input = wrap.querySelector("input"), out = wrap.querySelector("output");
+  function sync(){ input.value = get(); out.textContent = get(); }
+  input.addEventListener("input", function(){
+    set(parseFloat(input.value)); out.textContent = get(); renderPreview();
+  });
+  optRefreshers.push(sync); sync();
+}
+
+function addSeg(box, key, label, choices){
+  var wrap = document.createElement("div"); wrap.className = "opt";
+  wrap.innerHTML = '<div class="opt-head"><span class="opt-label">' + label + "</span></div>" +
+    '<div class="seg" role="group" aria-label="' + label + '"></div>';
+  box.appendChild(wrap);
+  var seg = wrap.querySelector(".seg"), btns = [];
+  choices.forEach(function(ch){
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = ch[1];
+    b.addEventListener("click", function(){
+      state.opts[key] = ch[0]; sync(); renderPreview();
+    });
+    seg.appendChild(b); btns.push([b, ch[0]]);
+  });
+  function sync(){
+    btns.forEach(function(pair){
+      pair[0].setAttribute("aria-pressed", pair[1] === state.opts[key] ? "true" : "false");
+    });
+  }
+  optRefreshers.push(sync); sync();
+}
+
+var PALETTE = ["#fff8ec","#ffffff","#f6e8c8","#1a1208","#241a12","#503722",
+  "#4b3421","#c75e12","#b23a1e","#1d4e89","#2e6b34","#000000"];
+function addColor(box, key, label, effHex){
+  var wrap = document.createElement("div"); wrap.className = "opt";
+  wrap.innerHTML = '<div class="opt-head"><span class="opt-label">' + label + "</span>" +
+    '<button class="btn-std" type="button">標準</button></div>' +
+    '<div class="swatches"></div>';
+  box.appendChild(wrap);
+  var std = wrap.querySelector(".btn-std"), row = wrap.querySelector(".swatches"),
+      sws = [];
+  PALETTE.forEach(function(hex){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "sw"; b.style.background = hex;
+    b.setAttribute("aria-label", label + " " + hex);
+    b.addEventListener("click", function(){
+      state.opts[key] = hex; sync(); renderPreview();
+    });
+    row.appendChild(b); sws.push([b, hex]);
+  });
+  var picker = document.createElement("input");
+  picker.type = "color"; picker.className = "picker";
+  picker.setAttribute("aria-label", label + "を自由に選ぶ");
+  picker.addEventListener("input", function(){
+    state.opts[key] = picker.value; syncMarks(); renderPreview();
+  });
+  row.appendChild(picker);
+  std.addEventListener("click", function(){
+    state.opts[key] = null; sync(); renderPreview();
+  });
+  function syncMarks(){
+    std.setAttribute("aria-pressed", state.opts[key] == null ? "true" : "false");
+    sws.forEach(function(pair){
+      pair[0].setAttribute("aria-pressed", pair[1] === state.opts[key] ? "true" : "false");
+    });
+  }
+  function sync(){ picker.value = effHex(); syncMarks(); }
+  optRefreshers.push(sync); sync();
+}
+
+var textOpts = $("textOpts"), designOpts = $("designOpts"), imageOpts = $("imageOpts");
+addSlider(textOpts, "textSize", "文字サイズ", 48, 110, 1);
+addSlider(textOpts, "rowH", "行の高さ", 80, 180, 1);
+addSlider(textOpts, "letterSpacing", "字間", 0, 24, 1);
+addSlider(textOpts, "titleSize", "タイトルサイズ", 64, 140, 1);
+addSlider(textOpts, "ptsSize", "点数の大きさ", 40, 110, 1);
+addColor(textOpts, "textColor", "文字色", function(){
+  return state.opts.textColor || styleDefaults().itemText;
+});
+
+addColor(designOpts, "bgColor", "背景色", function(){ return effColors().bg; });
+addColor(designOpts, "plateColor", "札の色", function(){ return effColors().plate; });
+addColor(designOpts, "bandColor", "タイトル帯の色", function(){ return effColors().band; });
+addSlider(designOpts, "lineWidth", "罫線の太さ", 0, 10, 0.5);
+addColor(designOpts, "lineColor", "罫線の色", function(){
+  return state.opts.lineColor || (state.style === "wood" ? "#d9c69c" : "#fff8ec");
+});
+addSlider(designOpts, "radius", "角丸", 0, 40, 1);
+addSlider(designOpts, "padding", "余白", 16, 120, 1,
+  function(){ return effColors().pad; },
+  function(v){ state.opts.padding = v; });
+addSeg(designOpts, "ptsPos", "点数の位置", [["right","右端"],["after","項目の直後"]]);
+addSeg(designOpts, "align", "項目の寄せ", [["center","中央"],["left","左寄せ"]]);
+
+addSeg(imageOpts, "outW", "出力幅（縦は自動）",
+  [[720,"720px"],[1080,"1080px"],[1440,"1440px"]]);
+
+$("resetOpts").addEventListener("click", function(){
+  state.opts = Object.assign({}, DEFAULT_OPTS);
+  refreshOpts(); renderPreview();
+  toast("オプションをリセットした");
+});
+
+$("titleIn").addEventListener("input", function(){ state.title = this.value; renderPreview(); });
+$("sizeIn").addEventListener("input", function(){ state.size = this.value; renderPreview(); });
+$("addBtn").addEventListener("click", function(){
+  state.items.push({name:"", pts:""});
+  renderItems(state.items.length-1, "name"); renderPreview();
+});
+var chips = $("chips");
+PRESETS.forEach(function(name){
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.textContent = "＋ " + name;
+  b.addEventListener("click", function(){
+    state.items.push({name:name, pts:""});
+    renderItems(state.items.length-1, "pts"); renderPreview();
+    toast(name + " を追加");
+  });
+  chips.appendChild(b);
+});
+
+var toastTimer;
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 1800);
+}
+
+/* ---------- PNG (canvas) ---------- */
+function setFont(ctx, size){
+  ctx.font = state.font.weight + " " + size + "px " + fontStack(state.font);
+}
+/* 字間込みの文字幅（canvasのletterSpacingは環境差があるので自前で足す） */
+function textWidth(ctx, text){
+  var chars = Array.from(text);
+  return ctx.measureText(text).width +
+    state.opts.letterSpacing * Math.max(chars.length - 1, 0);
+}
+function fitSize(ctx, text, maxW, base){
+  var size = base;
+  setFont(ctx, size);
+  while(size > 22 && textWidth(ctx, text) + size * state.bold * 0.013 > maxW){
+    size -= 2; setFont(ctx, size);
+  }
+  return size;
+}
+/* プレビューの text-stroke と同じ比率で縁取りして太らせる。
+   字間が0のときは従来どおり一括描画、あるときは1文字ずつ送る */
+function drawText(x, text, px, py, size){
+  function paint(str, cx){
+    if(state.bold > 0){
+      x.save();
+      x.lineWidth = size * state.bold * 0.013;
+      x.strokeStyle = x.fillStyle;
+      x.lineJoin = "round";
+      x.miterLimit = 2;
+      x.strokeText(str, cx, py);
+      x.restore();
+    }
+    x.fillText(str, cx, py);
+  }
+  var sp = state.opts.letterSpacing;
+  if(!sp){ paint(text, px); return; }
+  var w = textWidth(x, text), start = px;
+  if(x.textAlign === "center") start = px - w / 2;
+  else if(x.textAlign === "right") start = px - w;
+  x.save(); x.textAlign = "left";
+  var cx = start;
+  Array.from(text).forEach(function(ch){
+    paint(ch, cx);
+    cx += x.measureText(ch).width + sp;
+  });
+  x.restore();
+}
+function roundRect(x, px, py, w, h, r){
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  x.beginPath();
+  x.moveTo(px + r, py);
+  x.arcTo(px + w, py, px + w, py + h, r);
+  x.arcTo(px + w, py + h, px, py + h, r);
+  x.arcTo(px, py + h, px, py, r);
+  x.arcTo(px, py, px + w, py, r);
+  x.closePath();
+}
+function drawPNG(){
+  /* 描画は幅1080の座標系で行い、出力幅に合わせて全体を拡大縮小する */
+  var o = state.opts, col = effColors(), W = 1080,
+      items = state.items.filter(function(it){ return it.name.trim(); }),
+      title = state.title.trim() || "お好みのトッピング", sz = state.size.trim(),
+      n = Math.max(items.length, 1), wood = state.style === "wood",
+      pad = col.pad,
+      bandH = (sz ? o.titleSize + 92 : o.titleSize + 34) + (wood ? 28 : 34),
+      rowH = o.rowH, gap = wood ? 16 : 0,
+      H = pad + bandH + (wood ? 30 : 8) + n * rowH + (n - 1) * gap + pad - (wood ? 0 : 14),
+      scale = o.outW / W,
+      c = document.createElement("canvas"), x;
+  c.width = o.outW; c.height = Math.round(H * scale);
+  x = c.getContext("2d");
+  x.scale(scale, scale);
+  x.textBaseline = "middle";
+
+  x.fillStyle = col.bg; x.fillRect(0, 0, W, H);
+
+  /* タイトル帯（茶地／オレンジは標準では背景と同色で見えない） */
+  x.fillStyle = col.band;
+  roundRect(x, pad, pad, W - pad * 2, bandH, o.radius); x.fill();
+  x.textAlign = "center";
+  var ts = fitSize(x, title, W - pad * 2 - 70, o.titleSize);
+  setFont(x, ts);
+  x.fillStyle = col.titleText;
+  drawText(x, title, W / 2,
+    pad + (sz ? 82 + (o.titleSize - 104) / 2 : bandH / 2), ts);
+  if(sz){
+    setFont(x, 46);
+    x.fillStyle = col.subText;
+    drawText(x, sz, W / 2, pad + 158 + (o.titleSize - 104) / 2, 46);
+  }
+  if(!wood && o.lineWidth > 0){
+    x.fillStyle = o.lineColor || "rgba(255,248,236,.55)";
+    x.fillRect(pad + o.radius, pad + bandH - (o.lineWidth + 1),
+      W - pad * 2 - o.radius * 2, o.lineWidth + 1);
+  }
+
+  var rowsY = pad + bandH + (wood ? 30 : 8);
+  function plate(y){
+    x.fillStyle = col.plate;
+    roundRect(x, pad, y, W - pad * 2, rowH, o.radius); x.fill();
+    if(wood && o.lineWidth > 0){
+      x.strokeStyle = col.line; x.lineWidth = o.lineWidth;
+      var inset = o.lineWidth / 2;
+      roundRect(x, pad + inset, y + inset,
+        W - pad * 2 - o.lineWidth, rowH - o.lineWidth,
+        Math.max(o.radius - inset, 0));
+      x.stroke();
+    }
+  }
+  function divider(y){
+    if(wood || o.lineWidth <= 0) return;
+    x.fillStyle = col.line;
+    x.fillRect(pad + o.radius, y + rowH - o.lineWidth,
+      W - pad * 2 - o.radius * 2, o.lineWidth);
+  }
+  if(!items.length){
+    plate(rowsY);
+    var es = fitSize(x, "項目がありません", W - pad * 2 - 88, 56);
+    setFont(x, es);
+    x.textAlign = "center";
+    x.fillStyle = col.itemText;
+    drawText(x, "項目がありません", W / 2, rowsY + rowH / 2, es);
+    divider(rowsY);
+  }
+  items.forEach(function(it, idx){
+    var y = rowsY + idx * (rowH + gap), p = it.pts.trim(),
+        innerL = pad + (wood ? 44 : 12), innerR = W - pad - (wood ? 44 : 12),
+        ptsW = 140, ptsGap = 28,
+        nameR = innerR - ptsW - (o.ptsPos === "after" && p ? ptsGap : 0);
+    plate(y);
+    var ns = fitSize(x, it.name, nameR - innerL, o.textSize);
+    setFont(x, ns);
+    x.fillStyle = col.itemText;
+    var nameW = textWidth(x, it.name), nameX, nameEnd;
+    if(o.align === "left"){
+      x.textAlign = "left"; nameX = innerL; nameEnd = innerL + nameW;
+    } else {
+      x.textAlign = "center";
+      nameX = (innerL + nameR) / 2; nameEnd = nameX + nameW / 2;
+    }
+    drawText(x, it.name, nameX, y + rowH / 2 + 2, ns);
+    if(p){
+      var ps = fitSize(x, p, ptsW - 10, o.ptsSize);
+      setFont(x, ps);
+      x.fillStyle = col.itemText;
+      if(o.ptsPos === "after"){
+        x.textAlign = "left";
+        drawText(x, p, nameEnd + ptsGap, y + rowH / 2 + 2, ps);
+      } else {
+        x.textAlign = "right";
+        drawText(x, p, innerR, y + rowH / 2 + 2, ps);
+      }
+    }
+    divider(y);
+  });
+  return c;
+}
+
+function savePNG(){
+  var done = function(){
+    var c = drawPNG();
+    c.toBlob(function(blob){
+      if(!blob){ toast("保存に失敗した"); return; }
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "topping-list.png";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+      toast("PNGを保存した");
+    }, "image/png");
+  };
+  ensureFonts().then(done, done);
+}
+$("saveBtn").addEventListener("click", savePNG);
+$("saveBtn2").addEventListener("click", savePNG);
+$("copyBtn").addEventListener("click", function(){
+  var lines = [(state.title.trim() || "お好みのトッピング") +
+    (state.size.trim() ? "（" + state.size.trim() + "）" : "")];
+  state.items.forEach(function(it){
+    if(!it.name.trim()) return;
+    lines.push(it.name + (it.pts.trim() ? "：" + it.pts.trim() : ""));
+  });
+  var text = lines.join("\n");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(
+      function(){ toast("テキストをコピーした"); },
+      function(){ toast("コピーできなかった"); });
+  } else toast("コピーできなかった");
+});
+
+renderItems();
+renderPreview();
+</script>
+</body>
+</html>
